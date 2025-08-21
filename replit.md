@@ -8,6 +8,10 @@ This is a Kenya Disaster Impact Monitor - a real-time satellite-powered resilien
 - ✅ Created sample report generation with drought impact analysis and regional summaries
 - ✅ Integrated UNEP-compliant decision recommendations following international environmental protocols
 - ✅ Built tabbed interface for report details and UNEP decision viewing with visual impact indicators
+- ✅ Enhanced dark/light mode toggle with smooth theme transitions and system preference detection
+- ✅ Added interactive floating action buttons for quick navigation and feature access
+- ✅ Created CSS-based interactive globe visualization with animated county markers and floating particles
+- ✅ Improved UI with enhanced animations, better scrollbars, and visual feedback systems
 
 # User Preferences
 

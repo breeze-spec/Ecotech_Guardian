@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -11,6 +12,9 @@ import { LanguageSelector } from '@/components/LanguageSelector';
 import { AIChat } from '@/components/AIChat';
 import { InteractiveMap } from '@/components/InteractiveMap';
 import ReportsView from '@/components/ReportsView';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import InteractiveGlobe from '@/components/InteractiveGlobe';
+import FloatingActionButton from '@/components/FloatingActionButton';
 import { CountyModal } from '@/components/CountyModal';
 import { 
   Satellite, 
@@ -23,7 +27,11 @@ import {
   Activity,
   Database,
   Wifi,
-  WifiOff
+  WifiOff,
+  Map,
+  BarChart3,
+  FileText,
+  Globe
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -56,7 +64,7 @@ interface DataSource {
 
 export default function Dashboard() {
   const { t, changeLanguage, currentLanguage } = useTranslationHook();
-  const [isDarkMode, setIsDarkMode] = useState(false);
+
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [selectedCounty, setSelectedCounty] = useState<County | null>(null);
   const [isCountyModalOpen, setIsCountyModalOpen] = useState(false);
@@ -132,12 +140,7 @@ export default function Dashboard() {
     queryKey: ['/api/alerts', { lang: currentLanguage }]
   });
 
-  const toggleDarkMode = () => {
-    const newDarkMode = !isDarkMode;
-    setIsDarkMode(newDarkMode);
-    document.documentElement.classList.toggle('dark', newDarkMode);
-    localStorage.setItem('darkMode', newDarkMode.toString());
-  };
+
 
   const handleVoiceCommand = (command: string) => {
     console.log('Voice command received:', command);
@@ -241,19 +244,8 @@ export default function Dashboard() {
               <span className="hidden sm:inline">{t('voice')}</span>
             </Button>
 
-            {/* Dark Mode Toggle */}
-            <Button
-              onClick={toggleDarkMode}
-              variant="ghost"
-              size="icon"
-              data-testid="button-dark-mode"
-            >
-              {isDarkMode ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </Button>
+            {/* Theme Toggle */}
+            <ThemeToggle />
 
             {/* Notifications */}
             <div className="relative">
@@ -513,6 +505,36 @@ export default function Dashboard() {
         county={selectedCounty}
         isOpen={isCountyModalOpen}
         onClose={closeCountyModal}
+      />
+
+      {/* Floating Action Button */}
+      <FloatingActionButton
+        actions={[
+          {
+            icon: Map,
+            label: 'Interactive Map',
+            onClick: () => setSidebarTab('overview'),
+          },
+          {
+            icon: BarChart3,
+            label: 'Analytics',
+            onClick: () => setSidebarTab('analytics'),
+          },
+          {
+            icon: FileText,
+            label: 'Generate Report',
+            onClick: () => setSidebarTab('reports'),
+          },
+          {
+            icon: Globe,
+            label: '3D View',
+            onClick: () => {
+              // Toggle between map and 3D view
+              console.log('Switch to 3D view');
+            },
+            color: 'bg-blue-600 hover:bg-blue-700',
+          },
+        ]}
       />
     </div>
   );
