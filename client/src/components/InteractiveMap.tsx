@@ -57,17 +57,8 @@ export function InteractiveMap({ onCountyClick, className }: InteractiveMapProps
     queryKey: ['/api/alerts']
   });
 
-  // Simulate coordinate updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCoordinates(prev => ({
-        lat: prev.lat + (Math.random() - 0.5) * 0.001,
-        lng: prev.lng + (Math.random() - 0.5) * 0.001
-      }));
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, []);
+  // Coordinates are now static unless changed by user interaction
+  // No more polling intervals for better performance
 
   const handleCountyClick = (county: County) => {
     setSelectedCounty(county.id);

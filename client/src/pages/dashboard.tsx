@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -64,6 +64,7 @@ interface DataSource {
 
 export default function Dashboard() {
   const { t, changeLanguage, currentLanguage } = useTranslationHook();
+  const queryClient = useQueryClient();
 
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [selectedCounty, setSelectedCounty] = useState<County | null>(null);
@@ -87,57 +88,94 @@ export default function Dashboard() {
     low: false
   });
 
-  // WebSocket connection for real-time updates
+  // WebSocket connection for real-time updates with reconnection logic
   useEffect(() => {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    let ws: WebSocket | null = null;
+    let reconnectTimeout: NodeJS.Timeout | null = null;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 5;
     
-    try {
-      const ws = new WebSocket(wsUrl);
+    const connect = () => {
+      if (ws?.readyState === WebSocket.OPEN) return; // Already connected
       
-      ws.onopen = () => {
-        setIsConnected(true);
-        console.log('WebSocket connected');
-      };
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
       
-      ws.onclose = () => {
-        setIsConnected(false);
-        console.log('WebSocket disconnected');
-      };
-      
-      ws.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
+      try {
+        ws = new WebSocket(wsUrl);
+        
+        ws.onopen = () => {
+          setIsConnected(true);
+          reconnectAttempts = 0;
+          console.log('WebSocket connected');
+        };
+        
+        ws.onclose = (event) => {
+          setIsConnected(false);
+          console.log('WebSocket disconnected');
           
-          if (data.type === 'new_alert') {
-            // Handle new alert
-            console.log('New alert received:', data.alert);
-          } else if (data.type === 'language_changed') {
-            // Handle language change broadcast
-            console.log('Language changed:', data.language);
+          // Only attempt reconnection if not manually closed
+          if (!event.wasClean && reconnectAttempts < maxReconnectAttempts) {
+            reconnectAttempts++;
+            const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000); // Exponential backoff, max 30s
+            console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts})`);
+            reconnectTimeout = setTimeout(connect, delay);
           }
-        } catch (error) {
-          console.error('WebSocket message error:', error);
-        }
-      };
+        };
+        
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            
+            if (data.type === 'new_alert') {
+              // Invalidate alerts cache to refetch
+              queryClient.invalidateQueries({ queryKey: ['/api/alerts'] });
+              console.log('New alert received, refreshing alerts');
+            } else if (data.type === 'data_update') {
+              // Refresh satellite data and alerts
+              queryClient.invalidateQueries({ queryKey: ['/api/alerts'] });
+              console.log('Data update received');
+            }
+          } catch (error) {
+            console.error('WebSocket message error:', error);
+          }
+        };
 
-      return () => {
-        ws.close();
-      };
-    } catch (error) {
-      console.error('WebSocket connection error:', error);
-      setIsConnected(false);
-    }
+        ws.onerror = (error) => {
+          console.error('WebSocket error:', error);
+        };
+        
+      } catch (error) {
+        console.error('WebSocket connection error:', error);
+        setIsConnected(false);
+      }
+    };
+    
+    connect();
+
+    return () => {
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+      }
+      if (ws) {
+        ws.close(1000); // Normal closure
+      }
+    };
   }, []);
 
-  // Fetch counties
+  // Fetch counties (static data, rarely changes)
   const { data: counties = [], isLoading: countiesLoading } = useQuery<County[]>({
-    queryKey: ['/api/counties', { lang: currentLanguage }]
+    queryKey: ['/api/counties', { lang: currentLanguage }],
+    staleTime: 1000 * 60 * 30, // 30 minutes - counties rarely change
+    refetchOnWindowFocus: false
   });
 
-  // Fetch active alerts
+  // Fetch active alerts (updates via WebSocket, less frequent polling)
   const { data: alerts = [], isLoading: alertsLoading } = useQuery<Alert[]>({
-    queryKey: ['/api/alerts', { lang: currentLanguage }]
+    queryKey: ['/api/alerts', { lang: currentLanguage }],
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    refetchInterval: 1000 * 60 * 10, // 10 minutes instead of 1 minute
+    refetchOnWindowFocus: false
   });
 
 
