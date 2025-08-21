@@ -1,6 +1,13 @@
 # Overview
 
-This is a Kenya Disaster Impact Monitor - a real-time satellite-powered resilience dashboard for drought monitoring and disaster management across Kenyan counties. The application provides comprehensive drought analysis using satellite data from CHIRPS, Sentinel-1/2, and ESA Biomass, with AI-powered insights and multilingual support (English, Swahili, Kikuyu, Luo). Key features include an interactive map displaying county-level drought conditions, real-time alerts, AI chat assistance, voice commands, and automated report generation for disaster response teams.
+This is a Kenya Disaster Impact Monitor - a real-time satellite-powered resilience dashboard for drought monitoring and disaster management across Kenyan counties. The application provides comprehensive drought analysis using satellite data from CHIRPS, Sentinel-1/2, and ESA Biomass, with AI-powered insights and multilingual support (English, Swahili, Kikuyu, Luo). Key features include an interactive map displaying county-level drought conditions, real-time alerts, AI chat assistance, voice commands, automated report generation, and UNEP protocol-based decision support for disaster response teams.
+
+## Recent Updates (August 21, 2025)
+- ✅ Implemented UNEP Protocol Decision Support System with comprehensive environmental assessments
+- ✅ Added auto-updating satellite data monitoring (60-second intervals) for real-time disaster tracking
+- ✅ Created sample report generation with drought impact analysis and regional summaries
+- ✅ Integrated UNEP-compliant decision recommendations following international environmental protocols
+- ✅ Built tabbed interface for report details and UNEP decision viewing with visual impact indicators
 
 # User Preferences
 

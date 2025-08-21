@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useTranslationHook } from '@/hooks/use-translation';
-import { FileText, Download, Eye, Calendar, MapPin, AlertTriangle, TrendingDown, TrendingUp } from 'lucide-react';
+import { FileText, Download, Eye, Calendar, MapPin, AlertTriangle, TrendingDown, TrendingUp, Shield } from 'lucide-react';
+import UNEPDecisionPanel from './UNEPDecisionPanel';
 import { format } from 'date-fns';
 import type { Report } from '@shared/schema';
 
@@ -13,9 +15,32 @@ interface ReportsViewProps {
   className?: string;
 }
 
+interface UNEPDecision {
+  priority: 'immediate' | 'urgent' | 'moderate' | 'monitor';
+  protocol: string;
+  action: string;
+  timeline: string;
+  resources: string[];
+  stakeholders: string[];
+  indicators: string[];
+  followUp: string;
+}
+
+interface UNEPAssessment {
+  reportId: string;
+  severity: string;
+  environmentalImpact: number;
+  socialVulnerability: number;
+  economicRisk: number;
+  decisions: UNEPDecision[];
+  complianceLevel: 'full' | 'partial' | 'minimal';
+  nextReview: Date;
+}
+
 export default function ReportsView({ className }: ReportsViewProps) {
   const { t } = useTranslationHook();
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
+  const [unepAssessment, setUnepAssessment] = useState<UNEPAssessment | null>(null);
 
   // Fetch reports data
   const { data: reports = [], isLoading, refetch } = useQuery<Report[]>({
@@ -40,6 +65,29 @@ export default function ReportsView({ className }: ReportsViewProps) {
     } catch (error) {
       console.error('Failed to generate sample reports:', error);
     }
+  };
+
+  // Fetch UNEP assessment when a report is selected
+  const fetchUnepAssessment = async (reportId: string) => {
+    try {
+      const response = await fetch(`/api/reports/${reportId}/unep-assessment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (response.ok) {
+        const assessment = await response.json();
+        setUnepAssessment(assessment);
+      }
+    } catch (error) {
+      console.error('Failed to fetch UNEP assessment:', error);
+    }
+  };
+
+  // Handle report selection
+  const handleReportSelect = (report: Report) => {
+    setSelectedReport(report);
+    fetchUnepAssessment(report.id);
   };
 
   const getSeverityColor = (severity: string) => {
@@ -97,7 +145,7 @@ Auto-generated reports • Updates every minute
                     className={`p-3 rounded-lg border cursor-pointer transition-colors hover:bg-accent ${
                       selectedReport?.id === report.id ? 'bg-accent border-primary' : ''
                     }`}
-                    onClick={() => setSelectedReport(report)}
+                    onClick={() => handleReportSelect(report)}
                     data-testid={`report-item-${report.id}`}
                   >
                     <div className="flex items-start justify-between mb-2">
@@ -183,69 +231,90 @@ Auto-generated reports • Updates every minute
                   </div>
                 </div>
               </CardHeader>
-              <CardContent>
-                <ScrollArea className="h-[calc(100vh-20rem)]">
-                  <div className="space-y-6">
-                    {/* Summary */}
-                    <div>
-                      <h3 className="font-semibold mb-2">Executive Summary</h3>
-                      <p className="text-sm text-muted-foreground">{selectedReport.summary}</p>
-                    </div>
-
-                    {/* Key Findings */}
-                    <div>
-                      <h3 className="font-semibold mb-2">Key Findings</h3>
-                      <ul className="space-y-2">
-                        {selectedReport.findings.map((finding, index) => (
-                          <li key={index} className="flex items-start gap-2 text-sm">
-                            <div className="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0" />
-                            <span>{finding}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Recommendations */}
-                    <div>
-                      <h3 className="font-semibold mb-2">Recommendations</h3>
-                      <ul className="space-y-2">
-                        {selectedReport.recommendations.map((rec, index) => (
-                          <li key={index} className="flex items-start gap-2 text-sm">
-                            <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
-                            <span>{rec}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Data Analysis */}
-                    <div>
-                      <h3 className="font-semibold mb-2">{t('data_analysis')}</h3>
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div className="p-3 bg-accent rounded-lg">
-                          <div className="font-medium">{t('data_points_analyzed')}</div>
-                          <div className="text-2xl font-bold text-primary">{selectedReport.dataPoints}</div>
-                        </div>
-                        <div className="p-3 bg-accent rounded-lg">
-                          <div className="font-medium">{t('report_type')}</div>
-                          <div className="text-lg font-semibold">{selectedReport.type}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Metadata */}
-                    {selectedReport.metadata && Object.keys(selectedReport.metadata).length > 0 && (
-                      <div>
-                        <h3 className="font-semibold mb-2">{t('technical_details')}</h3>
-                        <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
-                          <pre className="text-xs text-muted-foreground overflow-x-auto">
-                            {JSON.stringify(selectedReport.metadata, null, 2)}
-                          </pre>
-                        </div>
-                      </div>
-                    )}
+              <CardContent className="p-0">
+                <Tabs defaultValue="report" className="w-full">
+                  <div className="px-6 pt-2">
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="report" className="flex items-center gap-2">
+                        <FileText className="w-4 h-4" />
+                        Report Details
+                      </TabsTrigger>
+                      <TabsTrigger value="unep" className="flex items-center gap-2">
+                        <Shield className="w-4 h-4" />
+                        UNEP Decisions
+                      </TabsTrigger>
+                    </TabsList>
                   </div>
-                </ScrollArea>
+
+                  <TabsContent value="report" className="px-6 pb-6 mt-4">
+                    <ScrollArea className="h-[calc(100vh-22rem)]">
+                      <div className="space-y-6">
+                        {/* Summary */}
+                        <div>
+                          <h3 className="font-semibold mb-2">Executive Summary</h3>
+                          <p className="text-sm text-muted-foreground">{selectedReport.summary}</p>
+                        </div>
+
+                        {/* Key Findings */}
+                        <div>
+                          <h3 className="font-semibold mb-2">Key Findings</h3>
+                          <ul className="space-y-2">
+                            {selectedReport.findings.map((finding, index) => (
+                              <li key={index} className="flex items-start gap-2 text-sm">
+                                <div className="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0" />
+                                <span>{finding}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* Recommendations */}
+                        <div>
+                          <h3 className="font-semibold mb-2">Recommendations</h3>
+                          <ul className="space-y-2">
+                            {selectedReport.recommendations.map((rec, index) => (
+                              <li key={index} className="flex items-start gap-2 text-sm">
+                                <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0" />
+                                <span>{rec}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* Data Analysis */}
+                        <div>
+                          <h3 className="font-semibold mb-2">Data Analysis</h3>
+                          <div className="grid grid-cols-2 gap-4 text-sm">
+                            <div className="p-3 bg-accent rounded-lg">
+                              <div className="font-medium">Data Points Analyzed</div>
+                              <div className="text-2xl font-bold text-primary">{selectedReport.dataPoints}</div>
+                            </div>
+                            <div className="p-3 bg-accent rounded-lg">
+                              <div className="font-medium">Report Type</div>
+                              <div className="text-lg font-semibold">{selectedReport.type}</div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Technical Details */}
+                        {selectedReport.metadata && Object.keys(selectedReport.metadata).length > 0 && (
+                          <div>
+                            <h3 className="font-semibold mb-2">Technical Details</h3>
+                            <div className="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg">
+                              <pre className="text-xs text-muted-foreground overflow-x-auto">
+                                {JSON.stringify(selectedReport.metadata, null, 2)}
+                              </pre>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </ScrollArea>
+                  </TabsContent>
+
+                  <TabsContent value="unep" className="px-6 pb-6 mt-4">
+                    <UNEPDecisionPanel assessment={unepAssessment} />
+                  </TabsContent>
+                </Tabs>
               </CardContent>
             </>
           ) : (

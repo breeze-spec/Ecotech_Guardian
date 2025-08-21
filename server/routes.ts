@@ -7,6 +7,7 @@ import { analyzeDroughtConditions, generateReport, processChatMessage } from "./
 import { fetchCHIRPSData, fetchSentinelData, calculateSPI, classifyDrought, fetchBiomassData } from "./services/satellite";
 import { translateText, translateObject } from "./services/translation";
 import { AutoUpdateService } from "./services/auto-updater";
+import { unepDecisionEngine } from "./services/unep-decisions";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -526,6 +527,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Sample report generation error:', error);
       res.status(500).json({ message: "Failed to generate sample reports" });
+    }
+  });
+
+  // UNEP Decision Support API
+  app.post("/api/reports/:id/unep-assessment", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const report = await storage.getReport(id);
+      
+      if (!report) {
+        return res.status(404).json({ message: "Report not found" });
+      }
+      
+      // Get related satellite data and alerts
+      const satelliteData = await storage.getSatelliteData(report.countyId, undefined, 30);
+      const alerts = await storage.getAlertsByCounty(report.countyId);
+      
+      // Generate UNEP protocol-based decisions
+      const unepAssessment = unepDecisionEngine.generateDroughtDecisions(report, satelliteData, alerts);
+      
+      res.json(unepAssessment);
+    } catch (error) {
+      console.error('UNEP assessment error:', error);
+      res.status(500).json({ message: "Failed to generate UNEP assessment" });
+    }
+  });
+
+  // Bulk UNEP Assessment for all reports
+  app.get("/api/unep-assessments", async (req, res) => {
+    try {
+      const reports = await storage.getReports();
+      const assessments = [];
+      
+      for (const report of reports) {
+        const satelliteData = await storage.getSatelliteData(report.countyId, undefined, 30);
+        const alerts = await storage.getAlertsByCounty(report.countyId);
+        const assessment = unepDecisionEngine.generateDroughtDecisions(report, satelliteData, alerts);
+        assessments.push(assessment);
+      }
+      
+      res.json(assessments);
+    } catch (error) {
+      console.error('Bulk UNEP assessment error:', error);
+      res.status(500).json({ message: "Failed to generate UNEP assessments" });
     }
   });
 
