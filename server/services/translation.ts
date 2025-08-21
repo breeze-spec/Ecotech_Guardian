@@ -1,11 +1,11 @@
-import { Translate } from '@google-cloud/translate/build/src/v2';
+import { v2 } from '@google-cloud/translate';
 import { storage } from '../storage';
 
 // Initialize Google Translate client
-let translate: Translate | null = null;
+let translate: v2.Translate | null = null;
 
 try {
-  translate = new Translate({
+  translate = new v2.Translate({
     key: process.env.GOOGLE_TRANSLATE_API_KEY || process.env.GOOGLE_TRANSLATE_KEY || ""
   });
 } catch (error) {
