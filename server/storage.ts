@@ -1,5 +1,8 @@
 import { type County, type Alert, type SatelliteData, type ChatMessage, type Translation, type Report } from "@shared/schema";
 import { type InsertCounty, type InsertAlert, type InsertSatelliteData, type InsertChatMessage, type InsertTranslation, type InsertReport } from "@shared/schema";
+import { counties, alerts, satelliteData, chatMessages, translations, reports } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -33,6 +36,121 @@ export interface IStorage {
   getReport(id: string): Promise<Report | undefined>;
   getReportsByCounty(countyId: string): Promise<Report[]>;
   createReport(report: InsertReport): Promise<Report>;
+}
+
+export class DatabaseStorage implements IStorage {
+  async getCounties(): Promise<County[]> {
+    return await db.select().from(counties);
+  }
+
+  async getCounty(id: string): Promise<County | undefined> {
+    const [county] = await db.select().from(counties).where(eq(counties.id, id));
+    return county || undefined;
+  }
+
+  async createCounty(county: InsertCounty): Promise<County> {
+    const [created] = await db.insert(counties).values(county).returning();
+    return created;
+  }
+
+  async getAlerts(): Promise<Alert[]> {
+    return await db.select().from(alerts).orderBy(desc(alerts.createdAt));
+  }
+
+  async getAlertsByCounty(countyId: string): Promise<Alert[]> {
+    return await db.select().from(alerts).where(eq(alerts.countyId, countyId)).orderBy(desc(alerts.createdAt));
+  }
+
+  async getActiveAlerts(): Promise<Alert[]> {
+    return await db.select().from(alerts).where(eq(alerts.isActive, true)).orderBy(desc(alerts.createdAt));
+  }
+
+  async createAlert(alert: InsertAlert): Promise<Alert> {
+    const [created] = await db.insert(alerts).values(alert).returning();
+    return created;
+  }
+
+  async updateAlert(id: string, alert: Partial<Alert>): Promise<Alert | undefined> {
+    const [updated] = await db.update(alerts).set(alert).where(eq(alerts.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async getSatelliteData(countyId: string, dataType?: string, limit?: number): Promise<SatelliteData[]> {
+    let whereConditions = [eq(satelliteData.countyId, countyId)];
+    
+    if (dataType) {
+      whereConditions.push(eq(satelliteData.dataType, dataType));
+    }
+    
+    let baseQuery = db.select().from(satelliteData)
+      .where(and(...whereConditions))
+      .orderBy(desc(satelliteData.date));
+    
+    if (limit) {
+      return await baseQuery.limit(limit);
+    }
+    
+    return await baseQuery;
+  }
+
+  async createSatelliteData(data: InsertSatelliteData): Promise<SatelliteData> {
+    const [created] = await db.insert(satelliteData).values(data).returning();
+    return created;
+  }
+
+  async getChatMessages(sessionId: string, limit?: number): Promise<ChatMessage[]> {
+    let baseQuery = db.select().from(chatMessages).where(eq(chatMessages.sessionId, sessionId)).orderBy(desc(chatMessages.createdAt));
+    
+    if (limit) {
+      return await baseQuery.limit(limit);
+    }
+    
+    return await baseQuery;
+  }
+
+  async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
+    const [created] = await db.insert(chatMessages).values(message).returning();
+    return created;
+  }
+
+  async getTranslations(language: string, category?: string): Promise<Translation[]> {
+    let whereConditions = [eq(translations.language, language)];
+    
+    if (category) {
+      whereConditions.push(eq(translations.category, category));
+    }
+    
+    return await db.select().from(translations).where(and(...whereConditions));
+  }
+
+  async getTranslation(key: string, language: string): Promise<Translation | undefined> {
+    const [translation] = await db.select().from(translations)
+      .where(and(eq(translations.key, key), eq(translations.language, language)));
+    return translation || undefined;
+  }
+
+  async createTranslation(translation: InsertTranslation): Promise<Translation> {
+    const [created] = await db.insert(translations).values(translation).returning();
+    return created;
+  }
+
+  async getReports(): Promise<Report[]> {
+    return await db.select().from(reports).orderBy(desc(reports.createdAt));
+  }
+
+  async getReport(id: string): Promise<Report | undefined> {
+    const [report] = await db.select().from(reports).where(eq(reports.id, id));
+    return report || undefined;
+  }
+
+  async getReportsByCounty(countyId: string): Promise<Report[]> {
+    return await db.select().from(reports).where(eq(reports.countyId, countyId)).orderBy(desc(reports.createdAt));
+  }
+
+  async createReport(report: InsertReport): Promise<Report> {
+    const [created] = await db.insert(reports).values(report).returning();
+    return created;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -285,4 +403,4 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

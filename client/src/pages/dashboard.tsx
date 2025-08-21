@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTranslationHook } from '@/hooks/use-translation';
 import { VoiceCommand } from '@/components/VoiceCommand';
 import { LanguageSelector } from '@/components/LanguageSelector';
-import { AIChat } from '@/components/AIChat';
+import { ReportsManager } from '@/components/ReportsManager';
 import { InteractiveMap } from '@/components/InteractiveMap';
 import ReportsView from '@/components/ReportsView';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -69,7 +69,7 @@ export default function Dashboard() {
   const [selectedCounty, setSelectedCounty] = useState<County | null>(null);
   const [isCountyModalOpen, setIsCountyModalOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState('overview');
-  const [rightPanelTab, setRightPanelTab] = useState('chat');
+  const [rightPanelTab, setRightPanelTab] = useState('reports');
   const [chatSessionId] = useState('dashboard-session');
   const [isConnected, setIsConnected] = useState(false);
 
@@ -452,8 +452,8 @@ export default function Dashboard() {
         <div className="w-96 bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 flex flex-col">
           <Tabs value={rightPanelTab} onValueChange={setRightPanelTab} className="flex-1 flex flex-col">
             <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="chat" className="text-xs" data-testid="tab-chat">
-                {t('ai_assistant')}
+              <TabsTrigger value="reports" className="text-xs" data-testid="tab-reports">
+                {t('reports')}
               </TabsTrigger>
               <TabsTrigger value="details" className="text-xs" data-testid="tab-details">
                 {t('details')}
@@ -463,8 +463,8 @@ export default function Dashboard() {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="chat" className="flex-1 overflow-hidden">
-              <AIChat sessionId={chatSessionId} className="h-full" />
+            <TabsContent value="reports" className="flex-1 overflow-hidden">
+              <ReportsManager className="h-full" />
             </TabsContent>
 
             <TabsContent value="details" className="flex-1 p-4 overflow-y-auto">

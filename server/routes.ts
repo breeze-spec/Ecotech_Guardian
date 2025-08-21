@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { insertAlertSchema, insertSatelliteDataSchema, insertChatMessageSchema } from "@shared/schema";
+import { insertAlertSchema, insertSatelliteDataSchema, insertChatMessageSchema, insertReportSchema } from "@shared/schema";
 import { analyzeDroughtConditions, generateReport, processChatMessage } from "./services/openai";
 import { fetchCHIRPSData, fetchSentinelData, calculateSPI, classifyDrought, fetchBiomassData } from "./services/satellite";
 import { translateText, translateObject } from "./services/translation";
@@ -321,69 +321,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Chat API
-  app.get("/api/chat/:sessionId", async (req, res) => {
+  // Reports endpoints
+  app.get("/api/reports", async (req, res) => {
     try {
-      const messages = await storage.getChatMessages(req.params.sessionId);
-      const language = req.query.lang as string || 'en';
-      
-      if (language !== 'en') {
-        const translatedMessages = await Promise.all(
-          messages.map(msg => translateObject(msg, language, ['content']))
-        );
-        res.json(translatedMessages);
-      } else {
-        res.json(messages);
-      }
+      const reports = await storage.getReports();
+      res.json(reports);
     } catch (error) {
-      res.status(500).json({ message: "Failed to fetch chat messages" });
+      res.status(500).json({ message: "Failed to fetch reports" });
     }
   });
 
-  app.post("/api/chat/:sessionId", async (req, res) => {
+  app.get("/api/reports/:id", async (req, res) => {
     try {
-      const { sessionId } = req.params;
-      const { content, language = 'en' } = req.body;
-      
-      // Save user message
-      const userMessage = await storage.createChatMessage({
-        sessionId,
-        role: 'user',
-        content,
-        language
-      });
-      
-      // Get context (recent alerts, satellite data)
-      const alerts = await storage.getActiveAlerts();
-      const counties = await storage.getCounties();
-      
-      const context = { alerts: alerts.slice(0, 5), counties };
-      
-      // Process with AI
-      const aiResponse = await processChatMessage(content, JSON.stringify(context), language);
-      
-      // Save AI response
-      const aiMessage = await storage.createChatMessage({
-        sessionId,
-        role: 'assistant',
-        content: aiResponse,
-        language
-      });
+      const report = await storage.getReport(req.params.id);
+      if (!report) {
+        return res.status(404).json({ message: "Report not found" });
+      }
+      res.json(report);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch report" });
+    }
+  });
+
+  app.get("/api/reports/county/:countyId", async (req, res) => {
+    try {
+      const reports = await storage.getReportsByCounty(req.params.countyId);
+      res.json(reports);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch county reports" });
+    }
+  });
+
+  app.post("/api/reports", async (req, res) => {
+    try {
+      const reportData = insertReportSchema.parse(req.body);
+      const report = await storage.createReport(reportData);
       
       // Broadcast via WebSocket
       wss.clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN) {
           client.send(JSON.stringify({
-            type: 'new_message',
-            sessionId,
-            message: aiMessage
+            type: 'new_report',
+            report
           }));
         }
       });
       
-      res.json({ userMessage, aiMessage });
+      res.json(report);
     } catch (error) {
-      console.error('Chat processing error:', error);
-      res.status(500).json({ message: "Failed to process chat message" });
+      console.error('Report creation error:', error);
+      res.status(500).json({ message: "Failed to create report" });
     }
   });
 
